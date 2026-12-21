@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Groeicurve LO – per leerling</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    color-scheme: light;
+    --bg:#f5f7fa; --card:#ffffff; --ink:#172b3a; --muted:#5d6f7b; --line:#dbe3e9; --grid:#e8edf1;
+    --navy:#12324a; --accent:#126b8c; --sky:#eaf3f8;
+    --band-a:#f3f7fa; --band-b:#eef5ef;
+    --series-tech:#257de0; --series-qty:#f47230;
+    --good:#1b7f5a; --bad:#b8550f;
+    --lv0:#1b7f5a; --lv1:#5aa85f; --lv2:#e0a526; --lv3:#d9614c;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      color-scheme: dark;
+      --bg:#121619; --card:#191e22; --ink:#e9eef2; --muted:#9aa8b2; --line:#2c353c; --grid:#262e34;
+      --navy:#9cc7de; --accent:#5fb3d6; --sky:#1f2a31;
+      --band-a:#1c2227; --band-b:#1b241e;
+      --series-tech:#338ced; --series-qty:#e76624;
+      --good:#3cb37e; --bad:#e08a4a;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);line-height:1.45}
+  header.top{background:linear-gradient(120deg,#12324a,#126b8c);color:#fff;padding:24px 20px 30px}
+  header.top .wrap,main{max-width:1100px;margin:0 auto}
+  header.top h1{margin:0 0 4px;font-size:26px}
+  header.top p{margin:0;opacity:.92;max-width:760px}
+  .privacy{display:inline-block;margin-top:10px;background:rgba(255,255,255,.15);padding:4px 11px;border-radius:999px;font-size:13px}
+  main{padding:0 16px 60px;margin-top:-14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:14px}
+  .drop{border:2px dashed #9cc3db;border-radius:12px;padding:20px;text-align:center;background:var(--sky);cursor:pointer}
+  .drop.over{border-color:var(--accent)}
+  .drop small{display:block;color:var(--muted)}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  select,input[type=text]{font:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--card);color:var(--ink)}
+  button{font:inherit;border:0;border-radius:9px;padding:8px 14px;cursor:pointer;background:var(--sky);color:var(--navy);font-weight:600}
+  button.primary{background:var(--accent);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  .muted{color:var(--muted)} .small{font-size:13px}
+  .msg{font-size:14px;padding:9px 12px;border-radius:9px;margin-top:10px;background:#e3f4ec;color:#145c41}
+  .msg.err{background:#fdecea;color:#8c1d18}
+
+  /* rapport */
+  .report{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin-bottom:18px}
+  .rhead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:14px}
+  .rhead h2{margin:0;font-size:28px;color:var(--navy);letter-spacing:-.4px}
+  .rhead .kicker{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+  .rhead .meta{text-align:right;font-size:13px;color:var(--muted)}
+  .sport{margin-top:16px;break-inside:avoid}
+  .sport h3{margin:0 0 2px;font-size:18px;color:var(--navy)}
+  .sport .summary{font-size:13.5px;color:var(--muted);margin-bottom:8px}
+  .summary b.up{color:var(--good)} .summary b.down{color:var(--bad)} .summary b.eq{color:var(--muted)}
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:760px){.charts{grid-template-columns:1fr}}
+  .chart{border:1px solid var(--line);border-radius:10px;padding:8px 10px 4px;position:relative}
+  .chart .ct{font-size:13px;font-weight:700;color:var(--ink);display:flex;justify-content:space-between;gap:8px}
+  .chart .ct span{font-weight:400;color:var(--muted)}
+  .chart svg{width:100%;height:auto;display:block}
+  .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 14px #0002;border-radius:8px;padding:6px 9px;font-size:12px;display:none;white-space:nowrap;z-index:5}
+  .tip strong{font-size:14px;display:block;color:var(--ink)}
+  table.crit{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  table.crit th,table.crit td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  table.crit th{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+  table.crit td.c{text-align:center;white-space:nowrap}
+  .chip{display:inline-block;min-width:64px;text-align:center;padding:2px 7px;border-radius:999px;color:#fff;font-size:11px;font-weight:600}
+  .chip.na{background:transparent;color:var(--muted);border:1px dashed var(--line);font-weight:400}
+  .now{color:var(--ink);font-size:12px}
+  .note{margin-top:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--muted);min-height:58px}
+  #printAll{display:none}
+
+  @media print{
+    @page{size:A4 portrait;margin:9mm}
+    body{background:#fff;color:#172b3a;font-size:10px}
+    :root{color-scheme:light}
+    header.top,.no-print,.tip{display:none!important}
+    main{padding:0;margin:0;max-width:none}
+    .report{border:0;padding:0;margin:0;border-radius:0;break-after:page;page-break-after:always}
+    .rhead{padding-bottom:6px;margin-bottom:6px}
+    .rhead h2{font-size:20px}
+    .sport{margin-top:7px}
+    .sport h3{font-size:13px}
+    .sport .summary{font-size:9.5px;margin-bottom:4px}
+    .charts{grid-template-columns:1fr 1fr;gap:6px}
+    .chart{padding:3px 6px 0}
+    .chart .ct{font-size:9.5px}
+    .chart svg{height:36mm}
+    table.crit{font-size:8.5px;margin-top:4px}
+    table.crit th,table.crit td{padding:2px 4px}
+    table.crit th{font-size:6.8px}
+    .chip{font-size:7.5px;min-width:48px;padding:1px 5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .now{font-size:8px}
+    .note{margin-top:8px;min-height:16mm;font-size:9px}
+    body.print-all #single{display:none}
+    body.print-all #printAll{display:block}
+    svg *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>📈 Groeicurve LO</h1>
+  <p>Per leerling één doorlopende groeicurve van het 3de naar het 4de leerjaar, voor techniek en hoeveelheid, per sport.</p>
+  <span class="privacy">🔒 Alles gebeurt in je eigen browser. Er worden geen gegevens verstuurd.</span>
+</div></header>
+
+<main>
+  <section class="card no-print">
+    <div class="drop" id="drop"><strong>Klik of sleep het resultatenbestand (.xlsx) hierheen</strong>
+      <small>Bladen „Resultaten”, „Rubrieken” en „Hoeveelheden”, zoals in Resultaten_LO_3de_4de_leerjaar.xlsx</small>
+      <input type="file" id="file" accept=".xlsx,.xls" hidden></div>
+    <div id="msg"></div>
+  </section>
+
+  <section class="card no-print" id="controls" hidden>
+    <div class="toolbar">
+      <button id="prev" title="Vorige leerling">◀</button>
+      <select id="student" aria-label="Kies een leerling"></select>
+      <button id="next" title="Volgende leerling">▶</button>
+      <input type="text" id="search" placeholder="Ga naar… (bv. 17)" style="width:150px">
+      <select id="klas" aria-label="Filter op klas"><option value="">Alle klassen</option></select>
+      <span style="flex:1"></span>
+      <button class="primary" id="printOne">🖨 Deze leerling afdrukken</button>
+      <button id="printEvery">Alle leerlingen afdrukken</button>
+    </div>
+    <p class="small muted" style="margin:8px 0 0">Tip: kies in het afdrukvenster „Opslaan als PDF” om een PDF te maken, met één pagina per leerling.</p>
+  </section>
+
+  <div id="single"></div>
+  <div id="printAll"></div>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+const clean = s => String(s??"").trim();
+const fmt = v => v==null ? "–" : String(Math.round(v*10)/10).replace(".", ",");
+const STORE = "groeicurve_lo_v1";
+let DATA = null;   // {sports:[], moments:[], students:[]}
+
+/* ================= Inlezen ================= */
+function splitHeader(h){ const p = String(h).split(/\s+[–—-]\s+/); return p.length>=2 ? [clean(p[0]), clean(p.slice(1).join(" – "))] : [null, clean(h)]; }
+function toISO(v){
+  if(v instanceof Date && !isNaN(v)) return new Date(v.getTime()-v.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  if(typeof v==="number"){ const d = XLSX.SSF.parse_date_code(v); return `${d.y}-${String(d.m).padStart(2,"0")}-${String(d.d).padStart(2,"0")}`; }
+  const s = clean(v); let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`;
+  m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if(m) return `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
+  return "";
+}
+function parseWorkbook(wb){
+  const sheet = n => { const k = wb.SheetNames.find(x=>norm(x)===n); return k ? XLSX.utils.sheet_to_json(wb.Sheets[k],{header:1,defval:"",blankrows:false}) : null; };
+  const res = sheet("resultaten") || XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",blankrows:false});
+  const rub = sheet("rubrieken") || [], hv = sheet("hoeveelheden") || [];
+  let levels = ["Uitstekend","Goed","Voldoende","Nog niet"];
+  const sports = new Map();
+  const sp = name => { const k = norm(name); if(!sports.has(k)) sports.set(k,{key:k, name, crit:[], qty:[]}); return sports.get(k); };
+  if(rub.length){
+    levels = rub[0].slice(2).map(clean).filter(Boolean);
+    rub.slice(1).forEach(r=>{ if(clean(r[0]) && clean(r[1])) sp(clean(r[0])).crit.push({name:clean(r[1]), key:norm(r[1]), desc: levels.map((_,i)=>clean(r[i+2]))}); });
+  }
+  const lower = {};
+  hv.slice(1).forEach(r=>{ if(clean(r[0])&&clean(r[1])) lower[norm(r[0])+"|"+norm(r[1])] = ["ja","j","x","1","true"].includes(norm(r[3])); });
+
+  const hdr = res[0].map(clean), idx = n => hdr.findIndex(h=>norm(h)===n);
+  const c = {name:idx("leerling"), klas:idx("klas"), lj:idx("leerjaar"), sy:idx("schooljaar"), mom:idx("moment"), date:idx("datum"), abs:idx("afwezig")};
+  if(c.name<0) throw new Error("Geen kolom „Leerling” gevonden in het blad Resultaten.");
+  const cols = [];
+  hdr.forEach((h,i)=>{
+    if(Object.values(c).includes(i) || !h) return;
+    const [sname, rest] = splitHeader(h); if(!sname) return;
+    if(/^techniek\b/i.test(rest)) return;                 // wordt hier zelf berekend
+    const s = sp(sname);
+    const m = rest.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+    const known = s.crit.find(x=>x.key===norm(rest));
+    if(known){ cols.push({i, sk:s.key, type:"crit", key:known.key}); return; }
+    if(m || hv.some(r=>norm(r[0])===s.key && norm(r[1])===norm(rest))){
+      const name = m ? m[1].trim() : rest, unit = m ? m[2].trim() : "";
+      let q = s.qty.find(x=>x.key===norm(name));
+      if(!q){ q = {key:norm(name), name, unit, lower: !!lower[s.key+"|"+norm(name)]}; s.qty.push(q); }
+      cols.push({i, sk:s.key, type:"qty", key:q.key}); return;
+    }
+    s.crit.push({name:rest, key:norm(rest), desc:[]}); cols.push({i, sk:s.key, type:"crit", key:norm(rest)});
+  });
+
+  const moments = new Map(), students = new Map();
+  res.slice(1).forEach(r=>{
+    const name = clean(r[c.name]); if(!name) return;
+    const lj = clean(r[c.lj]) || clean(r[c.sy]) || "?", mom = clean(r[c.mom]) || "", date = c.date>=0 ? toISO(r[c.date]) : "";
+    const mk = norm(lj)+"|"+norm(mom);
+    if(!moments.has(mk)) moments.set(mk,{key:mk, lj, mom, sy:clean(r[c.sy]), date});
+    const M = moments.get(mk); if(date && (!M.date || date<M.date)) M.date = date;
+    if(!students.has(name)) students.set(name,{name, klas:[], data:{}});
+    const st = students.get(name);
+    const k = clean(r[c.klas]); if(k && !st.klas.includes(k)) st.klas.push(k);
+    const absent = c.abs>=0 && ["ja","j","x","1","true"].includes(norm(r[c.abs]));
+    const d = st.data[mk] = {absent, crit:{}, qty:{}};
+    if(absent) return;
+    cols.forEach(col=>{
+      const v = r[col.i]; if(v===""||v==null) return;
+      const n = +String(v).replace(",", "."); if(isNaN(n)) return;
+      ((col.type==="crit" ? d.crit : d.qty)[col.sk] ||= {})[col.key] = n;
+    });
+  });
+  const ms = [...moments.values()].sort((a,b)=>(a.date||"").localeCompare(b.date||"") || a.lj.localeCompare(b.lj));
+  const ss = [...students.values()].sort((a,b)=>a.name.localeCompare(b.name,"nl",{numeric:true}));
+  return { levels, sports:[...sports.values()].filter(s=>s.crit.length||s.qty.length), moments:ms, students:ss };
+}
+
+/* ================= Berekeningen ================= */
+const L = () => DATA.levels.length;
+function techScore(d, sk){                 // gemiddelde niveau omgezet naar /10
+  const vals = Object.values(d?.crit?.[sk] || {}); if(!vals.length) return null;
+  const n = vals.length, Lv = L();
+  return (vals.reduce((a,b)=>a+b,0) - n) / ((Lv-1)*n) * 10;
+}
+function levelIndex(score){ const li = L() - Math.round(score); return Math.max(0, Math.min(L()-1, li)); }  // 0 = hoogste
+function levelColor(li){ const n=L(), map4=["--lv0","--lv1","--lv2","--lv3"], map3=["--lv0","--lv2","--lv3"], map2=["--lv0","--lv3"];
+  const m = n===4?map4:n===3?map3:n===2?map2:null; if(m) return `var(${m[li]})`;
+  return `var(${map4[Math.round(li/(n-1)*3)]})`; }
+
+/* ================= Grafiek (SVG) ================= */
+function monotonePath(pts){
+  if(pts.length<2) return "";
+  const n = pts.length, dx=[], dy=[], m=[], t=[];
+  for(let i=0;i<n-1;i++){ dx[i]=pts[i+1].x-pts[i].x; dy[i]=pts[i+1].y-pts[i].y; m[i]=dy[i]/dx[i]; }
+  t[0]=m[0]; t[n-1]=m[n-2];
+  for(let i=1;i<n-1;i++) t[i] = (m[i-1]*m[i]<=0) ? 0 : (m[i-1]+m[i])/2;
+  for(let i=0;i<n-1;i++){ if(m[i]===0){ t[i]=0; t[i+1]=0; continue; } const a=t[i]/m[i], b=t[i+1]/m[i], h=a*a+b*b; if(h>9){ const s=3/Math.sqrt(h); t[i]=s*a*m[i]; t[i+1]=s*b*m[i]; } }
+  let d = `M${pts[0].x},${pts[0].y}`;
+  for(let i=0;i<n-1;i++){ const h=dx[i]/3; d += ` C${pts[i].x+h},${pts[i].y+t[i]*h} ${pts[i+1].x-h},${pts[i+1].y-t[i+1]*h} ${pts[i+1].x},${pts[i+1].y}`; }
+  return d;
+}
+function niceMax(v){ if(v<=0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); for(const k of [1,2,2.5,5,10]) if(k*p>=v) return k*p; return 10*p; }
+
+let chartId = 0;
+/* opts: {values:[number|null], color, yMin, yMax, invert, unit, ticks} */
+function chartSVG(opts){
+  const W=520, H=212, pl=38, pr=14, pt=24, pb=46;
+  const ms = DATA.moments, N = ms.length, pw = W-pl-pr, ph = H-pt-pb;
+  const xs = i => pl + pw*(i+0.5)/N;
+  const ys = v => { const f = (v-opts.yMin)/(opts.yMax-opts.yMin); return pt + (opts.invert ? f : 1-f)*ph; };
+  const id = "c"+(++chartId);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label)}" data-chart="${id}">`;
+  // banden per leerjaar
+  const groups=[]; ms.forEach((m,i)=>{ const g=groups[groups.length-1]; if(g && g.lj===m.lj) g.to=i; else groups.push({lj:m.lj, from:i, to:i}); });
+  groups.forEach((g,gi)=>{
+    const x0 = pl+pw*g.from/N, x1 = pl+pw*(g.to+1)/N;
+    s += `<rect x="${x0}" y="${pt-18}" width="${x1-x0}" height="${ph+18}" fill="var(${gi%2?"--band-b":"--band-a"})"/>`;
+    s += `<text x="${(x0+x1)/2}" y="${pt-6}" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--navy)">${esc(g.lj)}</text>`;
+    if(gi>0) s += `<line x1="${x0}" x2="${x0}" y1="${pt-18}" y2="${pt+ph}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3"/>`;
+  });
+  // raster
+  opts.ticks.forEach(v=>{ const y = ys(v);
+    s += `<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--grid)" stroke-width="1"/>`;
+    s += `<text x="${pl-6}" y="${y+3.5}" text-anchor="end" font-size="10" fill="var(--muted)">${fmt(v)}</text>`; });
+  // x-labels + waarde-rij
+  ms.forEach((m,i)=>{
+    s += `<text x="${xs(i)}" y="${pt+ph+15}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${esc(m.mom || m.date)}</text>`;
+    const v = opts.values[i];
+    s += `<text x="${xs(i)}" y="${pt+ph+33}" text-anchor="middle" font-size="12" font-weight="${i===N-1?700:600}" fill="var(--ink)">${v==null?"–":fmt(v)}</text>`;
+  });
+  // curve
+  const pts = opts.values.map((v,i)=>v==null?null:{x:xs(i), y:ys(v), i}).filter(Boolean);
+  if(pts.length>1){
+    const gap = pts.some((p,k)=>k>0 && p.i-pts[k-1].i>1);
+    s += `<path d="${monotonePath(pts)}" fill="none" stroke="${opts.color}" stroke-width="2.5" stroke-linecap="round"/>`;
+  }
+  pts.forEach((p,k)=>{ const last = k===pts.length-1;
+    s += `<circle cx="${p.x}" cy="${p.y}" r="${last?6:4.5}" fill="${opts.color}" stroke="var(--card)" stroke-width="2"/>`; });
+  // hover-zones
+  ms.forEach((m,i)=>{ s += `<rect class="hz" data-i="${i}" x="${pl+pw*i/N}" y="${pt-18}" width="${pw/N}" height="${ph+18}" fill="transparent"/>`; });
+  s += `<line class="xh" x1="0" x2="0" y1="${pt-18}" y2="${pt+ph}" stroke="var(--muted)" stroke-width="1" opacity="0"/>`;
+  s += `</svg>`;
+  return s;
+}
+
+/* ================= Rapport per leerling ================= */
+function deltaTxt(a, b, lower, unit){
+  if(a==null || b==null) return "";
+  const d = b-a, same = Math.abs(d)<0.05, good = lower ? d<0 : d>0;
+  const cls = same ? "eq" : good ? "up" : "down";
+  return ` <b class="${cls}">(${same?"gelijk":(d>0?"+":"−")+fmt(Math.abs(d))+(unit?" "+esc(unit):"")})</b>`;
+}
+function firstLast(vals){ const f = vals.findIndex(v=>v!=null); let l=-1; vals.forEach((v,i)=>{ if(v!=null) l=i; }); return [f<0?null:vals[f], l<0?null:vals[l], f, l]; }
+
+function reportHTML(st){
+  const ms = DATA.moments;
+  const span = [...new Set(ms.map(m=>m.lj))];
+  let h = `<article class="report">
+    <div class="rhead"><div><div class="kicker">Groeirapport LO</div><h2>${esc(st.name)}</h2></div>
+    <div class="meta">${esc(st.klas.join(" → "))}<br>${esc(span.join(" → "))}</div></div>`;
+  DATA.sports.forEach(sp=>{
+    const tech = ms.map(m=>techScore(st.data[m.key], sp.key));
+    const hasTech = tech.some(v=>v!=null);
+    const qtys = sp.qty.map(q=>({q, vals: ms.map(m=>st.data[m.key]?.qty?.[sp.key]?.[q.key] ?? null)})).filter(x=>x.vals.some(v=>v!=null));
+    if(!hasTech && !qtys.length) return;
+    // samenvatting
+    const parts = [];
+    if(hasTech){ const [a,b] = firstLast(tech); parts.push(`Techniek ${fmt(a)} → <b>${fmt(b)}</b>/10${deltaTxt(a,b,false,"")}`); }
+    qtys.forEach(({q,vals})=>{ const [a,b] = firstLast(vals); parts.push(`${esc(q.name)} ${fmt(a)} → <b>${fmt(b)}</b> ${esc(q.unit)}${deltaTxt(a,b,q.lower,q.unit)}`); });
+    h += `<section class="sport"><h3>${esc(sp.name)}</h3><div class="summary">${parts.join(" &nbsp;·&nbsp; ")}</div><div class="charts">`;
+    if(hasTech){
+      h += `<div class="chart" data-unit="/10" data-name="Techniek"><div class="ct">Techniek <span>score op 10</span></div>${chartSVG({label:`Techniek ${sp.name}`, values:tech, color:"var(--series-tech)", yMin:0, yMax:10, ticks:[0,2.5,5,7.5,10]})}</div>`;
+    }
+    qtys.slice(0, hasTech?1:2).forEach(({q,vals})=>{
+      const nums = vals.filter(v=>v!=null);
+      let yMin, yMax, ticks;
+      if(q.lower){ const lo = Math.min(...nums), hi = Math.max(...nums), pad = Math.max(0.3,(hi-lo)*0.25);
+        yMin = Math.floor((lo-pad)*2)/2; yMax = Math.ceil((hi+pad)*2)/2; const st5=(yMax-yMin)/4; ticks=[0,1,2,3,4].map(k=>yMin+st5*k); }
+      else { yMin = 0; yMax = niceMax(Math.max(...nums)*1.1); ticks=[0,1,2,3,4].map(k=>yMax*k/4); }
+      h += `<div class="chart" data-unit="${esc(q.unit)}" data-name="${esc(q.name)}"><div class="ct">${esc(q.name)} <span>${esc(q.unit)}${q.lower?" · hoger in de grafiek = sneller":""}</span></div>${chartSVG({label:`${q.name} ${sp.name}`, values:vals, color:"var(--series-qty)", yMin, yMax, invert:q.lower, ticks})}</div>`;
+    });
+    h += `</div>`;
+    // criteria-tabel
+    if(sp.crit.length && hasTech){
+      h += `<table class="crit"><thead><tr><th>Criterium</th>${ms.map(m=>`<th class="c">${esc(m.lj.replace(/\s*leerjaar/i," lj"))}<br>${esc(m.mom)}</th>`).join("")}<th>Wat ik nu kan</th></tr></thead><tbody>`;
+      sp.crit.forEach(c=>{
+        let lastLi = null;
+        const cells = ms.map(m=>{ const d = st.data[m.key];
+          if(d?.absent) return `<td class="c"><span class="chip na">afwezig</span></td>`;
+          const v = d?.crit?.[sp.key]?.[c.key]; if(v==null) return `<td class="c"><span class="chip na">–</span></td>`;
+          const li = levelIndex(v); lastLi = li;
+          return `<td class="c"><span class="chip" style="background:${levelColor(li)}">${esc(DATA.levels[li])}</span></td>`; }).join("");
+        const now = lastLi!=null && c.desc[lastLi] ? esc(c.desc[lastLi]) : "";
+        h += `<tr><td><b>${esc(c.name)}</b></td>${cells}<td class="now">${now}</td></tr>`;
+      });
+      h += `</tbody></table>`;
+    }
+    h += `</section>`;
+  });
+  h += `<div class="note">Opmerking van de leerkracht:</div></article>`;
+  return h;
+}
+
+/* ================= Interactie ================= */
+function wireCharts(root){
+  const tip = $("#tip");
+  root.querySelectorAll(".chart").forEach(box=>{
+    const svg = box.querySelector("svg"), xh = svg.querySelector(".xh");
+    svg.querySelectorAll(".hz").forEach(z=>{
+      const show = ev => {
+        const i = +z.dataset.i, m = DATA.moments[i];
+        const valTxt = svg.querySelectorAll("text")[0] && [...svg.querySelectorAll("text")].filter(t=>+t.getAttribute("font-size")===12)[i].textContent;
+        const x = +z.getAttribute("x") + +z.getAttribute("width")/2;
+        xh.setAttribute("x1",x); xh.setAttribute("x2",x); xh.setAttribute("opacity","0.6");
+        tip.replaceChildren();
+        const strong = document.createElement("strong"); strong.textContent = valTxt + (valTxt!=="–" && box.dataset.unit ? (box.dataset.unit.startsWith("/")?"":" ") + box.dataset.unit : "");
+        const sub = document.createElement("div"); sub.textContent = `${box.dataset.name} · ${m.lj} · ${m.mom}${m.date?" ("+m.date.split("-").reverse().join("/")+")":""}`;
+        tip.append(strong, sub); tip.style.display="block";
+        const r = svg.getBoundingClientRect(), px = r.left + x/520*r.width + window.scrollX;
+        tip.style.left = Math.min(px+12, window.scrollX+document.documentElement.clientWidth-tip.offsetWidth-8)+"px";
+        tip.style.top = (r.top + window.scrollY + 10)+"px";
+      };
+      z.addEventListener("pointermove", show); z.addEventListener("pointerenter", show);
+      z.addEventListener("pointerleave", ()=>{ tip.style.display="none"; xh.setAttribute("opacity","0"); });
+    });
+  });
+}
+function visibleStudents(){ const k = $("#klas").value; return DATA.students.filter(s=>!k || s.klas.includes(k)); }
+function show(name){
+  const st = DATA.students.find(s=>s.name===name) || visibleStudents()[0]; if(!st) return;
+  $("#student").value = st.name;
+  $("#single").innerHTML = reportHTML(st); wireCharts($("#single"));
+  try{ localStorage.setItem(STORE+"_sel", st.name); }catch(e){}
+}
+function fillControls(){
+  const klassen = [...new Set(DATA.students.flatMap(s=>s.klas))].sort((a,b)=>a.localeCompare(b,"nl",{numeric:true}));
+  $("#klas").innerHTML = `<option value="">Alle klassen</option>` + klassen.map(k=>`<option>${esc(k)}</option>`).join("");
+  fillStudents();
+  $("#controls").hidden = false;
+}
+function fillStudents(){
+  const list = visibleStudents();
+  $("#student").innerHTML = list.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}${s.klas.length?" ("+esc(s.klas.join(" → "))+")":""}</option>`).join("");
+}
+function step(d){ const list = visibleStudents(), i = list.findIndex(s=>s.name===$("#student").value); const n = list[(i+d+list.length)%list.length]; if(n) show(n.name); }
+
+async function loadFile(f){
+  try{
+    const buf = new Uint8Array(await f.arrayBuffer());
+    const wb = XLSX.read(buf, {type:"array", cellDates:true});
+    DATA = parseWorkbook(wb);
+    try{ localStorage.setItem(STORE, JSON.stringify(DATA)); }catch(e){}
+    $("#msg").innerHTML = `<div class="msg">${esc(f.name)}: ${DATA.students.length} leerlingen, ${DATA.moments.length} evaluatiemomenten, sporten: ${esc(DATA.sports.map(s=>s.name).join(", "))}.</div>`;
+    fillControls(); show(DATA.students[0]?.name);
+  }catch(e){ console.error(e); $("#msg").innerHTML = `<div class="msg err">${esc(e.message || "Kon het bestand niet lezen.")}</div>`; }
+}
+
+const drop = $("#drop"), fi = $("#file");
+drop.onclick = ()=>fi.click();
+fi.onchange = e=>{ if(e.target.files[0]) loadFile(e.target.files[0]); fi.value=""; };
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop", e=>{ const f=e.dataTransfer.files[0]; if(f) loadFile(f); });
+$("#student").onchange = e=>show(e.target.value);
+$("#prev").onclick = ()=>step(-1); $("#next").onclick = ()=>step(1);
+$("#klas").onchange = ()=>{ fillStudents(); show(visibleStudents()[0]?.name); };
+$("#search").addEventListener("keydown", e=>{ if(e.key!=="Enter") return; const q = norm(e.target.value);
+  const list = visibleStudents(); const hit = list.find(s=>norm(s.name)===q || norm(s.name).endsWith(" "+q)) || list.find(s=>norm(s.name).includes(q)); if(hit) show(hit.name); });
+document.addEventListener("keydown", e=>{ if(!DATA || ["INPUT","SELECT"].includes(document.activeElement.tagName)) return; if(e.key==="ArrowRight") step(1); if(e.key==="ArrowLeft") step(-1); });
+$("#printOne").onclick = ()=>{ document.body.classList.remove("print-all"); window.print(); };
+$("#printEvery").onclick = ()=>{
+  $("#printAll").innerHTML = visibleStudents().map(reportHTML).join("");
+  document.body.classList.add("print-all");
+  setTimeout(()=>window.print(), 50);
+};
+window.addEventListener("afterprint", ()=>{ document.body.classList.remove("print-all"); $("#printAll").innerHTML=""; });
+
+try{ const saved = JSON.parse(localStorage.getItem(STORE)||"null"); if(saved && saved.students){ DATA = saved; fillControls(); show(localStorage.getItem(STORE+"_sel")); } }catch(e){}
+</script>
+</body>
+</html>
